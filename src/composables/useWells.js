@@ -42,7 +42,10 @@ export function useWells() {
   // Валидация сборки: проверяет порядок и совместимость
   function validateAssembly(assembly) {
     const errors = []
-    if (!assembly.length) return { valid: true, errors }
+    if (!assembly.length) {
+      errors.push('Сборка пуста')
+      return { valid: false, errors }
+    }
 
     for (let i = 0; i < assembly.length; i++) {
       const el = assembly[i]
@@ -103,8 +106,14 @@ export function useWells() {
     const well = wells.value.find(w => w.id === wellId)
     if (!well) return
 
+    // ponytail: не собираем при нулевой глубине
+    if (!well.depth && !well.height) {
+      well.assembly = []
+      return
+    }
+
     const diam = well.diam
-    const targetDepth = (well.depth || 0) + (well.height || 0) || 1.5
+    const targetDepth = (well.depth || 0) + (well.height || 0)
 
     const base = elements.value.find(e => e.type === 'base' && e.compatibleDiams.includes(diam))
     const neck = elements.value.find(e => e.type === 'neck' && e.compatibleDiams.includes(diam))
@@ -113,6 +122,12 @@ export function useWells() {
 
     const fixedH = (base?.h || 0) + (neck?.h || 0) + (frame?.h || 0) + (cover?.h || 0)
     const fillH = targetDepth - fixedH
+
+    // ponytail: если фиксированные элементы не влезают — не собираем
+    if (fillH < 0) {
+      well.assembly = []
+      return
+    }
 
     const assembly = []
     if (base) assembly.push({ ...base })

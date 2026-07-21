@@ -31,6 +31,7 @@ const removeWell = inject('removeWell')
 const selectWell = inject('selectWell')
 const selectedWellId = inject('selectedWellId')
 const wellTypes = inject('wellTypes')
+const validateWellAssembly = inject('validateWellAssembly')
 const view = inject('view')
 
 const mapEl = ref(null)
@@ -76,6 +77,10 @@ function hideContext() {
 
 function assemblyHeight(w) {
   return w.assembly.reduce((sum, e) => sum + e.h, 0).toFixed(2)
+}
+
+function fullDepth(w) {
+  return ((w.height || 0) + (w.depth || 0)).toFixed(2)
 }
 
 onMounted(async () => {
@@ -138,9 +143,14 @@ function renderMarkers() {
   wells.value.forEach(w => {
     const t = wellTypes.value.find(t => t.id === w.type)
     const isSelected = w.id === selectedWellId.value
+    const validation = validateWellAssembly(w)
+    const isValid = validation.valid
+    const statusIcon = isValid ? '✓' : '✗'
+    const statusColor = isValid ? '#4a7' : '#c44'
     const icon = L.divIcon({
       className: 'well-marker',
-      html: '<div class="marker-dot' + (isSelected ? ' selected' : '') + '" style="background:' + (t?.color || '#888') + '">' + (t?.icon || '?') + '</div>',
+      html: '<div class="marker-dot' + (isSelected ? ' selected' : '') + '" style="background:' + (t?.color || '#888') + '">' + (t?.icon || '?') + '</div>' +
+            '<div class="marker-status" style="color:' + statusColor + '">' + statusIcon + '</div>',
       iconSize: [28, 28],
       iconAnchor: [14, 14],
     })
@@ -163,7 +173,7 @@ function renderMarkers() {
       updateWell(w.id, { x: pos.lat, y: pos.lng })
     })
 
-    m.bindTooltip(w.id + ' — ' + assemblyHeight(w) + 'м', { permanent: true, direction: 'top', offset: [0, -16] })
+    m.bindTooltip(w.id + ' — ' + assemblyHeight(w) + 'м (нужно: ' + fullDepth(w) + 'м)', { permanent: true, direction: 'top', offset: [0, -16] })
     markers[w.id] = m
   })
 }
@@ -179,9 +189,9 @@ function loadBackground(e) {
       const h = img.height / 100
       if (bgLayer) map.removeLayer(bgLayer)
       bgLayer = L.imageOverlay(ev.target.result, [[-h / 2, -w / 2], [h / 2, w / 2]], { interactive: false }).addTo(map)
-      bgLayer.bringToBack()
       map.fitBounds([[-h / 2, -w / 2], [h / 2, w / 2]])
       renderMarkers()
+      bgLayer.bringToBack()
     }
     img.src = ev.target.result
   }
@@ -263,6 +273,13 @@ function heightColor(t) {
 }
 .well-marker .marker-dot.selected { border-color: #fff; box-shadow: 0 0 0 4px rgba(74,111,165,0.8), 0 2px 8px rgba(0,0,0,0.4); }
 .well-marker .marker-dot:active { cursor: grabbing; }
+.well-marker .marker-status {
+  position: absolute; top: -6px; right: -6px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; font-size: 12px; font-weight: bold;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid #ccc; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
 .ctx-menu {
   background: #fff; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
   overflow: hidden; font-size: 13px;

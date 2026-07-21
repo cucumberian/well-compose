@@ -1,7 +1,7 @@
 <template>
   <div class="app">
     <header class="toolbar">
-      <h1>Tube Maker</h1>
+      <h1>Well Compose</h1>
       <div class="tabs">
         <button :class="{ active: view === 'plan' }" @click="view = 'plan'">План</button>
         <button :class="{ active: view === 'table' }" @click="view = 'table'">Таблица</button>

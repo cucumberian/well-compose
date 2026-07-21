@@ -98,6 +98,12 @@
         <line :x1="svgW - 18" :y1="groundY" :x2="svgW - 10" :y2="groundY" stroke="#4a7" stroke-width="0.5" />
         <line :x1="svgW - 18" :y1="pipeY" :x2="svgW - 10" :y2="pipeY" stroke="#4a7" stroke-width="0.5" />
         <text :x="svgW - 22" :y="(groundY + pipeY) / 2" text-anchor="end" dominant-baseline="middle" font-size="7" fill="#4a7">{{ well.depth }}м</text>
+
+        <!-- Размер: глубина от поверхности до дна (слева) -->
+        <line :x1="14" :y1="surfaceY" :x2="14" :y2="assemblyBottomY" stroke="#8B4513" stroke-width="0.5" />
+        <line :x1="10" :y1="surfaceY" :x2="18" :y2="surfaceY" stroke="#8B4513" stroke-width="0.5" />
+        <line :x1="10" :y1="assemblyBottomY" :x2="18" :y2="assemblyBottomY" stroke="#8B4513" stroke-width="0.5" />
+        <text :x="22" :y="(surfaceY + assemblyBottomY) / 2" font-size="7" fill="#8B4513" dominant-baseline="middle">{{ totalHeight.toFixed(2) }}м</text>
       </svg>
     </div>
 
