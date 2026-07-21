@@ -188,10 +188,13 @@ function loadBackground(e) {
       const w = img.width / 100
       const h = img.height / 100
       if (bgLayer) map.removeLayer(bgLayer)
-      bgLayer = L.imageOverlay(ev.target.result, [[-h / 2, -w / 2], [h / 2, w / 2]], { interactive: false }).addTo(map)
+      bgLayer = L.imageOverlay(ev.target.result, [[-h / 2, -w / 2], [h / 2, w / 2]], {
+        interactive: false,
+        pane: 'overlayPane'
+      }).addTo(map)
       map.fitBounds([[-h / 2, -w / 2], [h / 2, w / 2]])
+      // ponytail: перерисовываем маркеры после фона чтобы они были сверху
       renderMarkers()
-      bgLayer.bringToBack()
     }
     img.src = ev.target.result
   }

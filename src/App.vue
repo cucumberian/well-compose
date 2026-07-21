@@ -34,7 +34,7 @@
 import { ref, provide } from 'vue'
 import { useWells } from './composables/useWells.js'
 import { useCatalog } from './composables/useCatalog.js'
-import PlanView from './components/PlanView.vue'
+import PlanView from './components/PlanViewPixi.vue'
 import WellAssembly from './components/WellAssembly.vue'
 import CatalogPool from './components/CatalogPool.vue'
 import WellTable from './components/WellTable.vue'
