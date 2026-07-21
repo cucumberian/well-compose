@@ -46,7 +46,7 @@ const showHeights = ref(false)
 const contextWell = ref(null)
 const ctxPos = ref({ x: 0, y: 0 })
 
-let app, world, bgSprite, bgHandles, markersContainer, heightContainer
+let app, world, bgSprite, bgHandles, markersContainer, markersScreen, heightContainer
 let panStart = null, panOffset = { x: 0, y: 0 }, viewOffset = { x: 0, y: 0 }
 let zoomLevel = 1
 
@@ -155,7 +155,7 @@ function renderHeightLayer() {
 }
 
 function renderMarkers() {
-  markersContainer.removeChildren()
+  markersScreen.removeChildren()
 
   wells.value.forEach(w => {
     const t = wellTypes.value.find(t => t.id === w.type)
@@ -166,7 +166,6 @@ function renderMarkers() {
     const statusIcon = isValid ? '✓' : '✗'
 
     const cont = new Container()
-    cont.position.set(w.x * WORLD_SCALE, -w.y * WORLD_SCALE)
     cont.eventMode = 'static'
     cont.cursor = 'grab'
 
@@ -195,6 +194,10 @@ function renderMarkers() {
     tip.position.set(0, -22)
     cont.addChild(tip)
 
+    // ponytail: сохраняем мировые координаты для пересчёта при зуме/пане
+    cont._worldX = w.x * WORLD_SCALE
+    cont._worldY = -w.y * WORLD_SCALE
+
     let dragging = false
     let dragStartScreen = { x: 0, y: 0 }
     let dragStartWorld = { x: 0, y: 0 }
@@ -208,27 +211,26 @@ function renderMarkers() {
         dragging = true
         cont.cursor = 'grabbing'
         dragStartScreen = { x: e.client.x, y: e.client.y }
-        dragStartWorld = { x: cont.position.x, y: cont.position.y }
+        dragStartWorld = { x: cont._worldX, y: cont._worldY }
         e.stopPropagation()
       }
     })
 
     cont.on('globalpointermove', (e) => {
       if (!dragging) return
-      // ponytail: конвертируем дельту мыши в мировые координаты с учётом зума
       const dx = (e.client.x - dragStartScreen.x) / zoomLevel
       const dy = (e.client.y - dragStartScreen.y) / zoomLevel
-      cont.position.x = dragStartWorld.x + dx
-      cont.position.y = dragStartWorld.y + dy
+      cont._worldX = dragStartWorld.x + dx
+      cont._worldY = dragStartWorld.y + dy
+      const pos = worldToScreen(cont._worldX / WORLD_SCALE, -cont._worldY / WORLD_SCALE)
+      cont.position.set(pos.x, pos.y)
     })
 
     cont.on('pointerup', () => {
       if (dragging) {
         dragging = false
         cont.cursor = 'grab'
-        const wx = cont.position.x / WORLD_SCALE
-        const wy = -cont.position.y / WORLD_SCALE
-        updateWell(w.id, { x: wx, y: wy })
+        updateWell(w.id, { x: cont._worldX / WORLD_SCALE, y: -cont._worldY / WORLD_SCALE })
       }
     })
 
@@ -236,9 +238,7 @@ function renderMarkers() {
       if (dragging) {
         dragging = false
         cont.cursor = 'grab'
-        const wx = cont.position.x / WORLD_SCALE
-        const wy = -cont.position.y / WORLD_SCALE
-        updateWell(w.id, { x: wx, y: wy })
+        updateWell(w.id, { x: cont._worldX / WORLD_SCALE, y: -cont._worldY / WORLD_SCALE })
       }
     })
 
@@ -250,7 +250,19 @@ function renderMarkers() {
       contextWell.value = w
     })
 
-    markersContainer.addChild(cont)
+    const pos = worldToScreen(w.x, w.y)
+    cont.position.set(pos.x, pos.y)
+    markersScreen.addChild(cont)
+  })
+}
+
+// ponytail: обновляем позиции маркеров при зуме/пане
+function updateMarkerPositions() {
+  markersScreen.children.forEach(cont => {
+    const wx = cont._worldX / WORLD_SCALE
+    const wy = -cont._worldY / WORLD_SCALE
+    const pos = worldToScreen(wx, wy)
+    cont.position.set(pos.x, pos.y)
   })
 }
 
@@ -437,6 +449,7 @@ function syncBgTransform() {
 function syncTransform() {
   world.position.set(app.screen.width / 2 + viewOffset.x * zoomLevel, app.screen.height / 2 + viewOffset.y * zoomLevel)
   world.scale.set(zoomLevel)
+  updateMarkerPositions()
 }
 
 onMounted(async () => {
@@ -460,6 +473,29 @@ onMounted(async () => {
 
   markersContainer = new Container()
   world.addChild(markersContainer)
+
+  // ponytail: экранный слой для маркеров — не масштабируется при зуме
+  markersScreen = new Container()
+  app.stage.addChild(markersScreen)
+
+  // ponytail: прозрачный фон stage для отлова кликов пустым местом
+  const stageBg = new Graphics()
+  stageBg.rect(0, 0, app.screen.width, app.screen.height).fill({ color: 0x000000, alpha: 0 })
+  stageBg.eventMode = 'static'
+  stageBg.cursor = 'default'
+  stageBg.on('pointerdown', (e) => {
+    if (e.button !== 0 || placingType.value) return
+    deselectBg()
+    contextWell.value = null
+    selectWell(null)
+  })
+  app.stage.addChildAt(stageBg, 0)
+
+  // ponytail: обновляем размер фона при resize
+  app.renderer.on('resize', () => {
+    stageBg.clear()
+    stageBg.rect(0, 0, app.screen.width, app.screen.height).fill({ color: 0x000000, alpha: 0 })
+  })
 
   syncTransform()
 
